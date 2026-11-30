@@ -86,7 +86,7 @@ Kelas yang dipakai di bab `03-model/`:
 14. [`Selvi\Model\Attributes\Column`](99-referensi/25-column.md) — pemetaan kolom dan expression SELECT.
 15. [`Selvi\Model\Attributes\NotMapped`](99-referensi/26-not-mapped.md) — properti non-kolom.
 16. [`Selvi\Model\Attributes\BelongsTo`](99-referensi/27-belongs-to.md) — relasi milik.
-17. [`Selvi\Model\Attributes\Aggregate`](99-referensi/28-aggregate.md) — relasi agregat dan expression.
+17. [`Selvi\Model\Attributes\Aggregate`](99-referensi/28-aggregate.md) — relasi agregat, `ownerKey`, dan `expression`.
 18. [`Selvi\Database\Casting\Converter`](99-referensi/29-converter.md) — cast dan serialisasi.
 
 Kelas yang dipakai di bab `04-database/`:

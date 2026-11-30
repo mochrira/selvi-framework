@@ -4,7 +4,7 @@ title: Relasi
 type: panduan
 tags: [model, relasi, belongs-to, aggregate, eager-loading, join]
 prerequisites: [model]
-verified: 2026-11-09
+verified: 2026-11-30
 applies_to: Selvi 3.x
 ---
 
@@ -270,8 +270,46 @@ Kontrak query agregat:
 - Hasil `SELECT` harus memuat kolom `key` dan kolom agregat dengan alias sama
   dengan parameter `column`.
 - Query harus `GROUP BY` kolom `key`.
+- `ownerKey` opsional menentukan kolom join pada tabel model pemilik; jika
+  tidak diisi, dipakai kolom key model.
 
 Departemen 2 tidak memiliki kontak, sehingga LEFT JOIN menghasilkan `null`.
+
+### Kolom join pemilik (`ownerKey`)
+
+Secara default sisi kiri join memakai kolom key model. Jika subquery harus
+dihubungkan lewat kolom lain, isi `ownerKey`:
+
+```php
+#[Aggregate('summary_kontak_per_nama', key: 'nm_departemen',
+    column: 'jml_kontak', ownerKey: 'nm_departemen')]
+public ?int $jmlKontak = null;
+
+public static function summary_kontak_per_nama(): QueryBuilder {
+    return DB::table('kontak')
+        ->innerJoin('departemen', 'departemen.id_departemen = kontak.id_departemen')
+        ->select(
+            'departemen.nm_departemen',
+            ['COUNT(kontak.id_kontak)', 'jml_kontak'])
+        ->group('departemen.nm_departemen');
+}
+```
+
+Hasil pada data uji: kedua departemen bernama `Programmer` mendapat
+`jmlKontak` `5`, karena join memakai `nm_departemen`, bukan primary key.
+
+```json
+{
+    "data": [
+        { "idDepartemen": 1, "nmDepartemen": "Programmer", "jmlKontak": 5 },
+        { "idDepartemen": 2, "nmDepartemen": "Programmer", "jmlKontak": 5 }
+    ]
+}
+```
+
+Contoh ini berasal dari [tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php)
+(model `DepartemenOwnerKey`). Semua `Aggregate` dengan `query` yang sama harus
+memakai `ownerKey` yang sama; konflik melempar `InvalidArgumentException`.
 
 ### Aggregate dengan expression
 
@@ -360,13 +398,14 @@ Kontak::relation('tidakAda');   // null
 > Catatan pengujian pada lingkungan tertentu, bukan spesifikasi API. Perilaku
 > yang mengikat ada di bagian sebelumnya.
 
-Diuji 9 November 2026 lewat `http://localhost:8089/03.02-relasi/`
+Diuji 30 November 2026 lewat `http://localhost:8089/03.02-relasi/`
 (MariaDB 10.7.8, PHP 8.4.14):
 
 | Endpoint | Hasil |
 |---|---|
 | `GET /03.02-relasi/` | `200`, `departemen` dan `unit` terisi; `profesi` `null` |
 | `GET /03.02-relasi/aggregate` | `200`, `jmlKontak` `5` dan `null` |
+| `GET /03.02-relasi/owner-key` | `200`, `ownerKey` `nm_departemen`, `jmlKontak` `5` dan `5` |
 | `GET /03.02-relasi/nested` | `200`, `unit.departemen` terisi |
 | `GET /03.02-relasi/nested-aggregate` | `200`, `unit.departemen.jmlKontak` `5` |
 | `GET /03.02-relasi/relations` | `200`, tiga nama relasi; `BelongsTo`; `tidakAda` `null` |
@@ -378,6 +417,5 @@ Diuji 9 November 2026 lewat `http://localhost:8089/03.02-relasi/`
 | `GET /03.02-relasi/nested-aggregate-resolver` | `200`, resolver agregat bertingkat, `5` |
 | `GET /03.02-relasi/parent` | `200`, `Cucu → Anak → Root`; tanpa `with()` relasi `null` |
 
-Belum diuji: `ownerKey` (parameter belum dipakai `ModelQuery`), `Aggregate`
-dengan beberapa kolom, dan relasi bertingkat lebih dari dua level pada model
-berbeda.
+Belum diuji: `Aggregate` dengan beberapa kolom, dan relasi bertingkat lebih dari
+dua level pada model berbeda.

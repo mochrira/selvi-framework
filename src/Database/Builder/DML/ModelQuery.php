@@ -68,6 +68,7 @@ class ModelQuery {
     public function buildWith(IQueryBuilder $builder) {
         $table = $this->model::getTable();
         $loadedAggregatesQuery = [];
+        $aggregateOwnerKeys = [];
         $clauses = $this->withBuilder->clauses;
         foreach($clauses as $name => $closure) {
             $relation = $this->model::relation($name);
@@ -110,18 +111,29 @@ class ModelQuery {
             if($relation instanceof Aggregate) {
                 $rightTableAlias = "{$this->prefix}{$relation->query}";
 
+                $leftTable = $this->model::getTable();
+                $leftKey = $relation->ownerKey ?? $this->model::getKeyColumn()?->name;
+                if($leftKey === null) {
+                    throw new InvalidArgumentException(
+                        "Aggregate '{$relation->query}' memerlukan ownerKey karena {$this->model} tidak punya kolom key."
+                    );
+                }
+
+                if(isset($aggregateOwnerKeys[$relation->query])
+                    && $aggregateOwnerKeys[$relation->query] !== $leftKey) {
+                    throw new InvalidArgumentException(
+                        "Aggregate '{$relation->query}' dipakai dengan ownerKey berbeda "
+                        . "('{$aggregateOwnerKeys[$relation->query]}' dan '{$leftKey}')."
+                    );
+                }
+                $aggregateOwnerKeys[$relation->query] = $leftKey;
+
                 if(!in_array($relation->query, $loadedAggregatesQuery)) {
                     /** @var IQueryBuilder */
                     $childBuilder = $this->model::{$relation->query}();
                     $rightTable = "({$childBuilder->getSql()})";
                     
-
                     $rightKey = $relation->key;
-                    $leftTable = $this->model::getTable();
-
-                    /** @var Column */
-                    $leftKeyColumn = $this->model::getKeyColumn();
-                    $leftKey = $leftKeyColumn->name;
 
                     $builder->leftJoin("{$rightTable} {$rightTableAlias}", "{$rightTableAlias}.{$rightKey} = {$leftTable}.{$leftKey}");
                     $loadedAggregatesQuery[] = $relation->query;
