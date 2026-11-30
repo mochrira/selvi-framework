@@ -5,7 +5,7 @@ type: referensi
 class: Selvi\Model\Attributes\Aggregate
 tags: [model, attribute, aggregate, relasi, group-by]
 prerequisites: [model-relasi]
-verified: 2026-11-01
+verified: 2026-11-30
 applies_to: Selvi 3.x
 ---
 
@@ -28,7 +28,7 @@ public static function summary_kontak(): QueryBuilder {
 
 ## Konstruktor
 
-### `new Aggregate($query, $key, $column, $cast, $serialize, $expression)`
+### `new Aggregate($query, $key, $column, $cast, $serialize, $expression, $ownerKey)`
 
 | Parameter | Tipe | Default | Keterangan |
 |---|---|---|---|
@@ -38,6 +38,7 @@ public static function summary_kontak(): QueryBuilder {
 | `$cast` | `?ICast` | `null` | cast nilai agregat |
 | `$serialize` | `?ISerializesCast` | `null` | serializer output |
 | `$expression` | `array\|string\|null` | `null` | expression SELECT; string = nama resolver, array = node `SelectNode` |
+| `$ownerKey` | `?string` | `null` | kolom join pada tabel model pemilik; `null` = kolom key model |
 
 Konstruktor juga mengisi `$name = $column`.
 
@@ -51,6 +52,48 @@ Aturan:
 - Alias nilai mengikuti `{query}__{column}`; pada relasi bertingkat menjadi
   `{prefix}{query}__{column}`.
 - Induk tanpa baris anak menghasilkan `null`.
+- Bila `$ownerKey` diisi, sisi kiri join memakai kolom itu; bila `null`,
+  dipakai kolom key model (`getKeyColumn()`).
+- Semua `Aggregate` dengan `$query` yang sama harus memakai `$ownerKey` yang
+  sama. Konflik antar-attribute akan melempar `InvalidArgumentException`.
+
+### Kolom join pemilik (`ownerKey`)
+
+Isi `ownerKey` bila subquery harus dihubungkan lewat kolom selain key model:
+
+```php
+#[Aggregate('summary_kontak_per_nama', key: 'nm_departemen',
+    column: 'jml_kontak', ownerKey: 'nm_departemen')]
+public ?int $jmlKontak = null;
+
+public static function summary_kontak_per_nama(): QueryBuilder {
+    return DB::table('kontak')
+        ->innerJoin('departemen', 'departemen.id_departemen = kontak.id_departemen')
+        ->select(
+            'departemen.nm_departemen',
+            ['COUNT(kontak.id_kontak)', 'jml_kontak'])
+        ->group('departemen.nm_departemen');
+}
+```
+
+Contoh ini berasal dari [tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php)
+(model `DepartemenOwnerKey`).
+
+Join yang dihasilkan:
+
+```sql
+LEFT JOIN (
+    SELECT departemen.nm_departemen, COUNT(kontak.id_kontak) AS jml_kontak
+    FROM kontak
+    INNER JOIN departemen ON departemen.id_departemen = kontak.id_departemen
+    GROUP BY departemen.nm_departemen
+) summary_kontak_per_nama
+  ON summary_kontak_per_nama.nm_departemen = departemen.nm_departemen
+```
+
+`ownerKey` harus berupa identifier kolom fisik dan divalidasi saat attribute
+dibaca. Bila model tidak punya kolom key dan `ownerKey` tidak diisi, query
+melempar `InvalidArgumentException`.
 
 ## Expression
 
@@ -143,13 +186,14 @@ aman.
 - [src/Model/Attributes/Aggregate.php](../../src/Model/Attributes/Aggregate.php) — `assign()`
 - [src/Data/DataRow.php](../../src/Data/DataRow.php) — pembacaan prefix agregat
 - [tests/app/Models/Departemen.php](../../tests/app/Models/Departemen.php) — aplikasi uji
+- [tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php) — model uji `ownerKey`
 
 ## Status verifikasi
 
 > Catatan pengujian pada lingkungan tertentu, bukan spesifikasi API. Perilaku
 > yang mengikat ada di bagian sebelumnya.
 
-Diuji 1 November 2026 lewat `tests/03.02-relasi`:
+Diuji 30 November 2026 lewat `tests/03.02-relasi`:
 
 | Kasus | Hasil |
 |---|---|
@@ -159,6 +203,8 @@ Diuji 1 November 2026 lewat `tests/03.02-relasi`:
 | `DepartemenResolverEkspresi` + resolver `formatJmlKontak` | `5` dan `0` |
 | Resolver agregat pada relasi bertingkat | `unit.departemen.jmlKontak` `5` |
 | Relasi ke model anak dengan expression column | subquery mode terbentuk |
+| `DepartemenOwnerKey` + `ownerKey: 'nm_departemen'` | `5` dan `5`; join memakai `nm_departemen` |
+| Dua `Aggregate` dengan `query` sama dan `ownerKey` berbeda | `InvalidArgumentException` |
 
 Belum diuji: `cast`/`serialize` pada `Aggregate`, lebih dari satu kolom agregat,
 dan `query` tanpa `GROUP BY`.

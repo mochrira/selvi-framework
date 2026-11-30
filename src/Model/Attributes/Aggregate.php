@@ -20,9 +20,22 @@ class Aggregate extends PropertyAttribute {
         public string $column,
         public ?ICast $cast = null,
         public ?ISerializesCast $serialize = null,
-        public array|string|null $expression = null
+        public array|string|null $expression = null,
+        public ?string $ownerKey = null
     ) { 
         $this->name = $column;
+
+        if($this->ownerKey !== null) {
+            $this->ownerKey = trim($this->ownerKey);
+            if($this->ownerKey === '') {
+                throw new InvalidArgumentException('ownerKey agregat tidak boleh kosong.');
+            }
+            if(!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $this->ownerKey)) {
+                throw new InvalidArgumentException(
+                    "ownerKey agregat '{$this->ownerKey}' tidak valid."
+                );
+            }
+        }
 
         if(is_string($this->expression)) {
             $this->expression = trim($this->expression);

@@ -77,7 +77,7 @@
   `toArray()` vs `toArrayDb()`, kolom terhitung (`Column(expression:)`
   dengan resolver atau node `SelectNode`).
 - [Relasi](03-model/02-relasi.md) — `id: model-relasi`. `BelongsTo`,
-  `Aggregate`, `Aggregate(expression:)` (resolver/node), `with()` bertingkat,
+  `Aggregate`, `Aggregate(ownerKey:)`, `Aggregate(expression:)` (resolver/node), `with()` bertingkat,
   `relations()`/`relation()`.
 - [Konversi Value](03-model/03-konversi-value.md) —
   `id: model-konversi-value`. `Converter`, cast bawaan, `ArrayCast`,

@@ -64,6 +64,29 @@ class DepartemenEkspresi extends Model {
 
 }
 
+#[Table('departemen', 'main')]
+class DepartemenOwnerKey extends Model {
+
+    #[Column('id_departemen', key: true)]
+    public int $idDepartemen;
+
+    #[Column('nm_departemen')]
+    public ?string $nmDepartemen;
+
+    #[Aggregate('summary_kontak_per_nama', key: 'nm_departemen', column: 'jml_kontak', ownerKey: 'nm_departemen')]
+    public ?int $jmlKontak = null;
+
+    public static function summary_kontak_per_nama(): QueryBuilder {
+        return DB::table('kontak')
+            ->innerJoin('departemen', 'departemen.id_departemen = kontak.id_departemen')
+            ->select(
+                'departemen.nm_departemen',
+                ['COUNT(kontak.id_kontak)', 'jml_kontak'])
+            ->group('departemen.nm_departemen');
+    }
+
+}
+
 #[Table('unit', 'main')]
 class UnitEkspresi extends Model {
 
@@ -192,6 +215,15 @@ Route::get('/aggregate', function () {
     $data = Departemen::with('jmlKontak')->all()->toArray();
 
     return jsonResponse(['data' => $data]);
+});
+
+Route::get('/owner-key', function () {
+    $data = DepartemenOwnerKey::with('jmlKontak')->all()->toArray();
+
+    return jsonResponse([
+        'data' => $data,
+        'sql' => DepartemenOwnerKey::with('jmlKontak')->build()->getSql(),
+    ]);
 });
 
 Route::get('/nested', function () {
