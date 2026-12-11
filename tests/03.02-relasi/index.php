@@ -203,6 +203,17 @@ class KontakNestedResolver extends Model {
 
 }
 
+#[Table('kontak', 'main')]
+class KontakOptionalRelasi extends Model {
+
+    #[Column('id_kontak', key: true)]
+    public int $idKontak;
+
+    #[BelongsTo(Departemen::class, foreignKey: 'id_departemen', optional: true)]
+    public ?Departemen $departemen;
+
+}
+
 Route::get('/', function () {
     $kontak = Kontak::with('departemen')
         ->with('unit')
@@ -317,6 +328,16 @@ Route::get('/parent', function () {
         'data' => $grup?->toArray(),
         'tanpa_with' => $cucu?->toArray(),
         'sql' => $query()->build()->getSql(),
+    ]);
+});
+
+Route::get('/optional', function () {
+    $tanpa = KontakOptionalRelasi::find(5)?->toArray();
+    $dengan = KontakOptionalRelasi::with('departemen')->find(5)?->toArray();
+
+    return jsonResponse([
+        'tanpa_with' => $tanpa,
+        'dengan_with' => $dengan,
     ]);
 });
 

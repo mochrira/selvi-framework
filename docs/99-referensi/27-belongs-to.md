@@ -5,7 +5,7 @@ type: referensi
 class: Selvi\Model\Attributes\BelongsTo
 tags: [model, attribute, relasi, belongs-to, eager-loading]
 prerequisites: [model-relasi]
-verified: 2026-11-01
+verified: 2026-12-12
 applies_to: Selvi 3.x
 ---
 
@@ -20,13 +20,14 @@ public ?Departemen $departemen;
 
 ## Konstruktor
 
-### `new BelongsTo($model, $foreignKey, $ownerKey)`
+### `new BelongsTo($model, $foreignKey, $ownerKey, $optional)`
 
 | Parameter | Tipe | Default | Keterangan |
 |---|---|---|---|
 | `$model` | `class-string<Model>` | wajib | kelas model tujuan |
 | `$foreignKey` | `string` | wajib | kolom foreign key di tabel model ini |
 | `$ownerKey` | `?string` | `null` | kolom key di model tujuan; **belum dipakai** `ModelQuery` saat ini |
+| `$optional` | `?bool` | `false` | bila `true`, relasi yang tidak dimuat dihilangkan dari `toArray()` |
 
 Aturan:
 
@@ -38,6 +39,9 @@ Aturan:
   attribute dan belum memengaruhi SQL.
 - Properti relasi yang tidak diminta tetap `null` (atau uninitialized bila
   tidak nullable).
+- Dengan `optional: true`, properti relasi yang tidak dimuat tidak
+  diinisialisasi, sehingga `toArray()` menghilangkan kuncinya. Kunci tetap
+  muncul bila relasi dimuat lewat `with()`.
 - Nama relasi = nama properti, bukan nama tabel.
 
 ## Method instance warisan
@@ -64,13 +68,15 @@ Aturan:
 > Catatan pengujian pada lingkungan tertentu, bukan spesifikasi API. Perilaku
 > yang mengikat ada di bagian sebelumnya.
 
-Diuji 1 November 2026 lewat `tests/03.02-relasi`:
+Diuji 12 Desember 2026 lewat `tests/03.02-relasi`:
 
 | Kasus | Hasil |
 |---|---|
 | `with('departemen')` | relasi terisi |
 | `with('unit')` | relasi terisi |
 | tanpa `with()` | relasi `null` |
+| `optional: true` tanpa `with()` | kunci relasi hilang dari `toArray()` |
+| `optional: true` dengan `with()` | kunci relasi terisi |
 | `with('unit', ... with('departemen'))` | relasi dua tingkat terisi |
 | `relations()` | `departemen`, `unit`, `profesi` |
 | `relation('departemen')` | instance `BelongsTo` |
