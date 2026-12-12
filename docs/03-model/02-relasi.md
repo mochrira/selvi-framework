@@ -296,8 +296,31 @@ Kontrak query agregat:
 - Query harus `GROUP BY` kolom `key`.
 - `ownerKey` opsional menentukan kolom join pada tabel model pemilik; jika
   tidak diisi, dipakai kolom key model.
+- `optional` opsional menghilangkan kunci agregat dari `toArray()` saat
+  properti tidak terinisialisasi.
 
 Departemen 2 tidak memiliki kontak, sehingga LEFT JOIN menghasilkan `null`.
+
+### Agregat opsional
+
+Tambahkan `optional: true` bila kunci agregat harus hilang ketika agregat tidak
+dimuat atau tidak punya baris hasil:
+
+```php
+#[Aggregate('summary_kontak', key: 'id_departemen', column: 'jml_kontak',
+    optional: true)]
+public ?int $jmlKontak;
+```
+
+```php
+DepartemenOptionalAgregat::all()->toArray();                    // tanpa kunci "jmlKontak"
+DepartemenOptionalAgregat::with('jmlKontak')->all()->toArray(); // "jmlKontak" = 5
+```
+
+Contoh diambil dari
+[tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php). Properti
+tanpa initializer juga kehilangan kuncinya saat LEFT JOIN menghasilkan `null`
+(mis. departemen tanpa kontak), walau `with()` dipanggil.
 
 ### Kolom join pemilik (`ownerKey`)
 
@@ -441,6 +464,7 @@ Diuji 12 Desember 2026 lewat `http://localhost:8089/03.02-relasi/`
 | `GET /03.02-relasi/nested-aggregate-resolver` | `200`, resolver agregat bertingkat, `5` |
 | `GET /03.02-relasi/parent` | `200`, `Cucu → Anak → Root`; tanpa `with()` relasi `null` |
 | `GET /03.02-relasi/optional` | `200`, tanpa `with()` `departemen` hilang; dengan `with()` terisi |
+| `GET /03.02-relasi/aggregate-optional` | `200`, tanpa `with()` `jmlKontak` hilang; dengan `with()` `5` |
 
 Belum diuji: `Aggregate` dengan beberapa kolom, dan relasi bertingkat lebih dari
 dua level pada model berbeda.

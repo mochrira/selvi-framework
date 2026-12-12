@@ -18,6 +18,9 @@ class BelongsTo extends PropertyAttribute {
         public ?string $ownerKey = null,
         ?bool $optional = false
     ) {
+        $this->model = $model;
+        $this->foreignKey = $foreignKey;
+        $this->ownerKey = $ownerKey;
         $this->optional = $optional;
     }
 

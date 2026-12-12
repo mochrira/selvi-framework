@@ -5,7 +5,7 @@ type: referensi
 class: Selvi\Model\Attributes\Aggregate
 tags: [model, attribute, aggregate, relasi, group-by]
 prerequisites: [model-relasi]
-verified: 2026-11-30
+verified: 2026-12-12
 applies_to: Selvi 3.x
 ---
 
@@ -28,7 +28,7 @@ public static function summary_kontak(): QueryBuilder {
 
 ## Konstruktor
 
-### `new Aggregate($query, $key, $column, $cast, $serialize, $expression, $ownerKey)`
+### `new Aggregate($query, $key, $column, $cast, $serialize, $expression, $ownerKey, $optional)`
 
 | Parameter | Tipe | Default | Keterangan |
 |---|---|---|---|
@@ -39,6 +39,7 @@ public static function summary_kontak(): QueryBuilder {
 | `$serialize` | `?ISerializesCast` | `null` | serializer output |
 | `$expression` | `array\|string\|null` | `null` | expression SELECT; string = nama resolver, array = node `SelectNode` |
 | `$ownerKey` | `?string` | `null` | kolom join pada tabel model pemilik; `null` = kolom key model |
+| `$optional` | `?bool` | `false` | bila `true`, agregat yang tidak terisi dihilangkan dari `toArray()` |
 
 Konstruktor juga mengisi `$name = $column`.
 
@@ -56,6 +57,41 @@ Aturan:
   dipakai kolom key model (`getKeyColumn()`).
 - Semua `Aggregate` dengan `$query` yang sama harus memakai `$ownerKey` yang
   sama. Konflik antar-attribute akan melempar `InvalidArgumentException`.
+- Dengan `optional: true`, properti agregat yang tidak diinisialisasi
+  dihilangkan dari `toArray()`. Tanpa `optional`, properti yang tidak
+  terinisialisasi tampil sebagai `null` (atau nilai default properti bila
+  diberi initializer).
+
+### Agregat opsional
+
+Properti agregat tidak diinisialisasi saat `with()` tidak meminta relasi itu,
+atau saat LEFT JOIN tidak menemukan baris agregat. Tambahkan `optional: true`
+bila kunci tersebut harus hilang dari `toArray()` pada kondisi itu:
+
+```php
+#[Aggregate('summary_kontak', key: 'id_departemen', column: 'jml_kontak',
+    optional: true)]
+public ?int $jmlKontak;
+
+public static function summary_kontak(): QueryBuilder {
+    return DB::table('kontak')
+        ->select(
+            'kontak.id_departemen',
+            ['COUNT(kontak.id_kontak)', 'jml_kontak'])
+        ->group('kontak.id_departemen');
+}
+```
+
+```php
+DepartemenOptionalAgregat::all()->toArray();                    // tanpa kunci "jmlKontak"
+DepartemenOptionalAgregat::with('jmlKontak')->all()->toArray(); // "jmlKontak" = 5
+```
+
+Contoh ini berasal dari
+[tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php). Perhatikan
+bahwa properti tanpa initializer dan tanpa baris agregat (mis. departemen tanpa
+kontak) tetap kehilangan kuncinya walau `with()` dipanggil, karena LEFT JOIN
+menghasilkan `null`.
 
 ### Kolom join pemilik (`ownerKey`)
 
@@ -193,7 +229,7 @@ aman.
 > Catatan pengujian pada lingkungan tertentu, bukan spesifikasi API. Perilaku
 > yang mengikat ada di bagian sebelumnya.
 
-Diuji 30 November 2026 lewat `tests/03.02-relasi`:
+Diuji 12 Desember 2026 lewat `tests/03.02-relasi`:
 
 | Kasus | Hasil |
 |---|---|
@@ -205,6 +241,8 @@ Diuji 30 November 2026 lewat `tests/03.02-relasi`:
 | Relasi ke model anak dengan expression column | subquery mode terbentuk |
 | `DepartemenOwnerKey` + `ownerKey: 'nm_departemen'` | `5` dan `5`; join memakai `nm_departemen` |
 | Dua `Aggregate` dengan `query` sama dan `ownerKey` berbeda | `InvalidArgumentException` |
+| `DepartemenOptionalAgregat` tanpa `with()` | kunci `jmlKontak` hilang |
+| `DepartemenOptionalAgregat::with('jmlKontak')` | `5` untuk departemen berisi kontak; kunci hilang untuk hasil `null` |
 
 Belum diuji: `cast`/`serialize` pada `Aggregate`, lebih dari satu kolom agregat,
 dan `query` tanpa `GROUP BY`.
