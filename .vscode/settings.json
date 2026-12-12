@@ -1,0 +1,18 @@
+{
+    // Salinan paket terbit di tests/01.01-instalasi/vendor/ mendeklarasikan
+    // kelas Selvi\... yang sama dengan src/, sehingga Intelephense salah
+    // membaca member kelas induk (mis. BelongsTo::$optional).
+    "intelephense.files.exclude": [
+        "**/.git/**",
+        "**/.svn/**",
+        "**/.hg/**",
+        "**/CVS/**",
+        "**/.DS_Store/**",
+        "**/node_modules/**",
+        "**/bower_components/**",
+        "**/vendor/**/{Tests,tests}/**",
+        "**/.history/**",
+        "**/vendor/**/vendor/**",
+        "**/tests/01.01-instalasi/vendor/**"
+    ]
+}

@@ -4,14 +4,15 @@ title: Relasi
 type: panduan
 tags: [model, relasi, belongs-to, aggregate, eager-loading, join]
 prerequisites: [model]
-verified: 2026-11-30
+verified: 2026-12-12
 applies_to: Selvi 3.x
 ---
 
 # Relasi
 
 Model memuat relasi secara eksplisit lewat `with()`. Tidak ada lazy loading:
-relasi yang tidak diminta tetap `null`.
+relasi yang tidak diminta tetap `null` (atau hilang dari `toArray()` bila
+memakai `optional: true`).
 
 Ada dua jenis relasi:
 
@@ -58,6 +59,29 @@ Parameter:
 | `$model` | kelas model tujuan |
 | `$foreignKey` | kolom foreign key di tabel model ini |
 | `$ownerKey` | opsional; disimpan tetapi belum dipakai `ModelQuery` (join selalu memakai kolom `key` model tujuan) |
+| `$optional` | `true` membuat relasi yang tidak dimuat dihilangkan dari `toArray()` |
+
+### Relasi opsional
+
+Secara default, relasi yang tidak dimuat tetap muncul sebagai `null` di
+`toArray()`. Tambahkan `optional: true` bila kunci itu harus hilang saat
+relasi tidak diminta:
+
+```php
+#[BelongsTo(Departemen::class, foreignKey: 'id_departemen', optional: true)]
+public ?Departemen $departemen;
+```
+
+```php
+KontakOptionalRelasi::find(5)?->toArray();                      // tanpa kunci "departemen"
+KontakOptionalRelasi::with('departemen')->find(5)?->toArray();  // memuat "departemen"
+```
+
+Contoh diambil dari
+[tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php).
+
+`optional` hanya berlaku saat properti tidak terinisialisasi. Begitu relasi
+dimuat lewat `with()`, kunci selalu ada sesuai hasil join.
 
 ## 2. Memuat relasi dengan `with()`
 
@@ -272,8 +296,31 @@ Kontrak query agregat:
 - Query harus `GROUP BY` kolom `key`.
 - `ownerKey` opsional menentukan kolom join pada tabel model pemilik; jika
   tidak diisi, dipakai kolom key model.
+- `optional` opsional menghilangkan kunci agregat dari `toArray()` saat
+  properti tidak terinisialisasi.
 
 Departemen 2 tidak memiliki kontak, sehingga LEFT JOIN menghasilkan `null`.
+
+### Agregat opsional
+
+Tambahkan `optional: true` bila kunci agregat harus hilang ketika agregat tidak
+dimuat atau tidak punya baris hasil:
+
+```php
+#[Aggregate('summary_kontak', key: 'id_departemen', column: 'jml_kontak',
+    optional: true)]
+public ?int $jmlKontak;
+```
+
+```php
+DepartemenOptionalAgregat::all()->toArray();                    // tanpa kunci "jmlKontak"
+DepartemenOptionalAgregat::with('jmlKontak')->all()->toArray(); // "jmlKontak" = 5
+```
+
+Contoh diambil dari
+[tests/03.02-relasi/index.php](../../tests/03.02-relasi/index.php). Properti
+tanpa initializer juga kehilangan kuncinya saat LEFT JOIN menghasilkan `null`
+(mis. departemen tanpa kontak), walau `with()` dipanggil.
 
 ### Kolom join pemilik (`ownerKey`)
 
@@ -398,7 +445,7 @@ Kontak::relation('tidakAda');   // null
 > Catatan pengujian pada lingkungan tertentu, bukan spesifikasi API. Perilaku
 > yang mengikat ada di bagian sebelumnya.
 
-Diuji 30 November 2026 lewat `http://localhost:8089/03.02-relasi/`
+Diuji 12 Desember 2026 lewat `http://localhost:8089/03.02-relasi/`
 (MariaDB 10.7.8, PHP 8.4.14):
 
 | Endpoint | Hasil |
@@ -416,6 +463,8 @@ Diuji 30 November 2026 lewat `http://localhost:8089/03.02-relasi/`
 | `GET /03.02-relasi/nested-resolver` | `200`, resolver expression anak, subquery mode |
 | `GET /03.02-relasi/nested-aggregate-resolver` | `200`, resolver agregat bertingkat, `5` |
 | `GET /03.02-relasi/parent` | `200`, `Cucu → Anak → Root`; tanpa `with()` relasi `null` |
+| `GET /03.02-relasi/optional` | `200`, tanpa `with()` `departemen` hilang; dengan `with()` terisi |
+| `GET /03.02-relasi/aggregate-optional` | `200`, tanpa `with()` `jmlKontak` hilang; dengan `with()` `5` |
 
 Belum diuji: `Aggregate` dengan beberapa kolom, dan relasi bertingkat lebih dari
 dua level pada model berbeda.

@@ -203,6 +203,39 @@ class KontakNestedResolver extends Model {
 
 }
 
+#[Table('kontak', 'main')]
+class KontakOptionalRelasi extends Model {
+
+    #[Column('id_kontak', key: true)]
+    public int $idKontak;
+
+    #[BelongsTo(Departemen::class, foreignKey: 'id_departemen', optional: true)]
+    public ?Departemen $departemen;
+
+}
+
+#[Table('departemen', 'main')]
+class DepartemenOptionalAgregat extends Model {
+
+    #[Column('id_departemen', key: true)]
+    public int $idDepartemen;
+
+    #[Column('nm_departemen')]
+    public ?string $nmDepartemen;
+
+    #[Aggregate('summary_kontak', key: 'id_departemen', column: 'jml_kontak', optional: true)]
+    public ?int $jmlKontak;
+
+    public static function summary_kontak(): QueryBuilder {
+        return DB::table('kontak')
+            ->select(
+                'kontak.id_departemen',
+                ['COUNT(kontak.id_kontak)', 'jml_kontak'])
+            ->group('kontak.id_departemen');
+    }
+
+}
+
 Route::get('/', function () {
     $kontak = Kontak::with('departemen')
         ->with('unit')
@@ -317,6 +350,26 @@ Route::get('/parent', function () {
         'data' => $grup?->toArray(),
         'tanpa_with' => $cucu?->toArray(),
         'sql' => $query()->build()->getSql(),
+    ]);
+});
+
+Route::get('/optional', function () {
+    $tanpa = KontakOptionalRelasi::find(5)?->toArray();
+    $dengan = KontakOptionalRelasi::with('departemen')->find(5)?->toArray();
+
+    return jsonResponse([
+        'tanpa_with' => $tanpa,
+        'dengan_with' => $dengan,
+    ]);
+});
+
+Route::get('/aggregate-optional', function () {
+    $tanpa = DepartemenOptionalAgregat::all()->toArray();
+    $dengan = DepartemenOptionalAgregat::with('jmlKontak')->all()->toArray();
+
+    return jsonResponse([
+        'tanpa_with' => $tanpa,
+        'dengan_with' => $dengan,
     ]);
 });
 

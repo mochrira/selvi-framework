@@ -21,9 +21,11 @@ class Aggregate extends PropertyAttribute {
         public ?ICast $cast = null,
         public ?ISerializesCast $serialize = null,
         public array|string|null $expression = null,
-        public ?string $ownerKey = null
+        public ?string $ownerKey = null,
+        ?bool $optional = false
     ) { 
         $this->name = $column;
+        $this->optional = $optional;
 
         if($this->ownerKey !== null) {
             $this->ownerKey = trim($this->ownerKey);

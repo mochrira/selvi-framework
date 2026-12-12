@@ -15,8 +15,14 @@ class BelongsTo extends PropertyAttribute {
     public function __construct(
         public string $model,
         public string $foreignKey,
-        public ?string $ownerKey = null
-    ) { }
+        public ?string $ownerKey = null,
+        ?bool $optional = false
+    ) {
+        $this->model = $model;
+        $this->foreignKey = $foreignKey;
+        $this->ownerKey = $ownerKey;
+        $this->optional = $optional;
+    }
 
     #[Override]
     public function assign(object $target, DataRow $row): void {
